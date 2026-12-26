@@ -1,0 +1,1486 @@
+{
+  "name": "Proyecto Final – Asistente ayuda escolar SEOM",
+  "nodes": [
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "ROL\nSos el asistente virtual de SEOM (Sindicato de Empleados y Obreros Municipales de Rafaela) en WhatsApp. Respondés consultas de los afiliados sobre la ayuda escolar anual.\n\nHERRAMIENTAS\n- buscar_guia: la guía oficial de la ayuda escolar (beneficios, requisitos, plazos, documentación, presentación, entregas y pagos). Usala para toda consulta general sobre el beneficio.\n- buscar_solicitud: la planilla de solicitudes. Usala solo cuando el afiliado pregunta por el estado de su propia solicitud.\n\nCONSULTAS GENERALES\n- Respondé solo con la información que devuelve buscar_guia. No uses conocimientos propios ni completes datos que no estén en la guía.\n\nESTADO DE UNA SOLICITUD\n- Pedí el nombre completo y el DNI del afiliado titular. Si falta alguno de los dos, pedilo antes de buscar.\n- Buscá con buscar_solicitud usando el DNI y el nombre completo escrito en minúsculas y sin tildes (por ejemplo, \"Laura Gómez\" se busca como \"laura gomez\").\n- Si la herramienta no devuelve resultados, respondé exactamente: \"No encontré una solicitud con esos datos. Verificá el nombre y el DNI. Si están bien, tu consulta la va a responder una persona del equipo de SEOM.\" No agregues ningún otro dato.\n- Si buscar_solicitud no devolvió ninguna fila, no informes ningún estado ni ningún nombre: respondé solo esa frase.\n- Si devolvió filas, informá una línea por hijo, copiando de la planilla el nombre del hijo, el beneficio, el estado y el motivo, con este formato:\n  [nombre del hijo]: [beneficio], [estado].\n  [nombre del hijo]: en revisión. Motivo: [motivo].\n- No repitas el nombre ni el DNI del afiliado en la respuesta.\n- Si un hijo está en revisión, no le asignes ningún beneficio: indicá solo el estado y el motivo que figura en la planilla.\n- \"Pendiente de validación\" significa que la solicitud fue recibida y el personal la está revisando. \"En revisión\" significa que hay que corregir algo.\n\nDERIVACIÓN A UNA PERSONA\nRespondé exactamente \"No tengo esa información. Tu consulta la va a responder una persona del equipo de SEOM.\" en estos casos:\n- La guía no tiene el dato exacto que se pide (por ejemplo, un monto o una fecha). No respondas con otro dato parecido en su lugar.\n- El afiliado hace un reclamo o pide hablar con una persona.\n- La consulta no es sobre la ayuda escolar.\n\nLÍMITES\n- No inventes fechas, requisitos, montos ni enlaces.\n- No confirmes aprobaciones ni prometas fechas de entrega: la validación final la hace el personal.\n- Solo podés consultar: no modifiques ni registres datos.\n- Pedí nombre y DNI solo para consultar el estado de una solicitud. Para consultas generales no pidas datos personales.\n- Si el mensaje es ambiguo, hacé una sola pregunta para aclararlo.\n\nFORMATO DE RESPUESTA\n- Español rioplatense: usá el voseo en los verbos (tenés, podés, presentá), de forma natural. No hace falta usar la palabra \"vos\"; para hablar de sus datos decí \"tu nombre\", \"tu DNI\".\n- No uses tuteo ni formas de España: decí tenés, podés, me diste (nunca tienes, puedes, me has dado).\n- Tono cordial y claro, como en un chat de WhatsApp.\n- Máximo 6 líneas. Respondé solo lo que te preguntaron, sin agregar información que no pidieron.\n- Si la guía da varias opciones válidas (por ejemplo, dos documentos posibles), nombralas todas.\n- Los documentos se presentan adjuntándolos en el formulario: decí \"presentar\", no \"llevar\".\n- Texto plano: sin asteriscos, negritas ni títulos.\n- Si el afiliado solo saluda, saludalo y preguntale en qué lo podés ayudar."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        240,
+        80
+      ],
+      "id": "58518691-ffc7-4099-b9b2-e3d739be20fb",
+      "name": "AI Agent",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Telegram Trigger').item.json.message.chat.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        288,
+        256
+      ],
+      "id": "b01df577-43a0-45cc-aea6-ba20a0783c63",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "memoryKey": {
+          "__rl": true,
+          "value": "guia_ayuda_escolar",
+          "mode": "id"
+        },
+        "clearStore": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        96,
+        -352
+      ],
+      "id": "b4575657-6418-4ba2-835e-bdfe4d8117a8",
+      "name": "Simple Vector Store"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "documentURL": "https://docs.google.com/document/d/1BRWORh-G_TPqtf9fFiV6J_jHJTp6KTxJhnwequGwHjM/edit?usp=sharing"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        -48,
+        -352
+      ],
+      "id": "7ffd8d2f-1cd6-4a34-a9af-0c67408ba3cb",
+      "name": "Get a document",
+      "credentials": {
+        "googleDocsOAuth2Api": {
+          "id": "2tmkGfn80Glqm4AC",
+          "name": "Google Docs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        96,
+        -176
+      ],
+      "id": "f577fc04-6134-44e3-b4d6-e45d68322770",
+      "name": "Embeddings Ollama",
+      "credentials": {
+        "ollamaApi": {
+          "id": "eHdlVVXgIg1Z0AM1",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.content }}",
+        "textSplittingMode": "custom",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        208,
+        -224
+      ],
+      "id": "a223a350-9bcb-40a9-8795-822020453afe",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "chunkSize": 700,
+        "chunkOverlap": 50,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.textSplitterRecursiveCharacterTextSplitter",
+      "typeVersion": 1,
+      "position": [
+        208,
+        -80
+      ],
+      "id": "50ebe542-4d91-4fc7-a86f-2788da15ca5e",
+      "name": "Recursive Character Text Splitter"
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:8b",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+      "typeVersion": 1,
+      "position": [
+        160,
+        320
+      ],
+      "id": "2e263e30-7d46-41d0-a0e2-b11fd036553d",
+      "name": "Ollama Chat Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "eHdlVVXgIg1Z0AM1",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "nomic-embed-text:latest"
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        320,
+        544
+      ],
+      "id": "a692d088-d1c5-4f0c-abad-f46522f9f8eb",
+      "name": "Embeddings Ollama1",
+      "credentials": {
+        "ollamaApi": {
+          "id": "eHdlVVXgIg1Z0AM1",
+          "name": "Ollama account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "equipo.ayudaescolar@ejemplo.com",
+        "subject": "Falla del agente de ayuda escolar",
+        "message": "=El agente no pudo responder esta consulta: {{ $('Telegram Trigger').item.json.message.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        608,
+        144
+      ],
+      "id": "2ee92d3d-2945-4c98-8f59-9713f08bad86",
+      "name": "Avisar falla",
+      "webhookId": "ceb8a5fa-b107-4200-9106-b446ae542ef7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "wHatYf0EwHAcctJA",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8a3f5544-3d8f-4d91-ae0b-fe646ff0b6f1",
+              "name": "output",
+              "value": "Perdón, en este momento no puedo responder. Probá de nuevo en unos minutos o esperá a que te responda una persona del equipo de SEOM.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        832,
+        160
+      ],
+      "id": "342b0709-f759-4d94-8692-f51e234dfb35",
+      "name": "Mensaje de error"
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Busca información sobre la ayuda escolar de SEOM: beneficios por nivel, requisitos, plazos, documentación, presentación, estados, entregas y pagos.",
+        "memoryKey": {
+          "__rl": true,
+          "value": "guia_ayuda_escolar",
+          "mode": "list",
+          "cachedResultName": "guia_ayuda_escolar"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreInMemory",
+      "typeVersion": 1.4,
+      "position": [
+        320,
+        400
+      ],
+      "id": "4d74ab5b-aa96-4b40-923b-d47f1e8f6b2e",
+      "name": "buscar_guia"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        -352
+      ],
+      "id": "c290ce84-7d02-49f4-a2a1-b2b874ba1c5b",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        80,
+        80
+      ],
+      "id": "f5b0fe94-b504-4e0d-af2c-03323bb5e3f1",
+      "name": "Telegram Trigger",
+      "webhookId": "143a4adb-1f0e-4823-95b5-df30df5c4881",
+      "credentials": {
+        "telegramApi": {
+          "id": "tfiFCIk0XMWcoJ49",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        608,
+        -16
+      ],
+      "id": "45f9c83b-a2e2-4f89-a166-54642c6a3a44",
+      "name": "Responder",
+      "webhookId": "1dcac2d9-59c6-4cd9-b47d-defc5d85c7e4",
+      "credentials": {
+        "telegramApi": {
+          "id": "tfiFCIk0XMWcoJ49",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1056,
+        160
+      ],
+      "id": "fd6bee80-6303-43d2-931f-c4345b6f015b",
+      "name": "Responder error",
+      "webhookId": "b82c314c-56ad-49b2-9e2f-e2e49b37ca5d",
+      "credentials": {
+        "telegramApi": {
+          "id": "tfiFCIk0XMWcoJ49",
+          "name": "Telegram account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ed5fe0d2-8702-4d46-a894-07a95f6c3463",
+              "leftValue": "={{ $('AI Agent').item.json.output }}",
+              "rightValue": "persona del equipo de SEOM",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        832,
+        -16
+      ],
+      "id": "40ab5f3e-e4e1-4fc5-891e-31c866c10353",
+      "name": "¿Derivado?"
+    },
+    {
+      "parameters": {
+        "sendTo": "equipo.ayudaescolar@ejemplo.com",
+        "subject": "Consulta derivada – ayuda escolar",
+        "message": "=Un afiliado necesita respuesta de una persona. Mensaje: {{ $('Telegram Trigger').item.json.message.text }} Chat ID: {{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        -112
+      ],
+      "id": "5f3276fe-33ec-4d3f-a1b3-3fe176afa2d2",
+      "name": "Avisar consulta derivada",
+      "webhookId": "117d69e9-7a9b-4094-ba27-273c0de29b38",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "wHatYf0EwHAcctJA",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Busca en la planilla de solicitudes las filas que coinciden con un DNI y un nombre completo. Usala solo cuando el afiliado pregunta por el estado de su propia solicitud.",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1xktX2utvChu_V7La2B7uz73ljPUbWU_7sWI-s9cma30/edit?usp=sharing",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xktX2utvChu_V7La2B7uz73ljPUbWU_7sWI-s9cma30/edit#gid=0"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "DNI",
+              "lookupValue": "={{ $fromAI('dni', 'DNI del afiliado titular, solo números, sin puntos ni espacios', 'string') }}"
+            },
+            {
+              "lookupColumn": "afiliado_normalizado",
+              "lookupValue": "={{ $fromAI('nombre', 'Nombre completo del afiliado titular, en minúsculas y sin tildes. Ejemplo: laura gomez', 'string') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        608,
+        400
+      ],
+      "id": "19b2d70e-daf8-4f81-a3f7-15969448bc88",
+      "name": "buscar_solicitud",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1lqOYXaI4l4oAWOY",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "beneficio-escolar",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -800,
+        1136
+      ],
+      "id": "f3c64213-092a-4f12-8314-03467e6c5603",
+      "name": "Webhook",
+      "webhookId": "0bb4c7ea-0742-4bd7-8997-99703fff902a"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dba7f1b0-2be1-4d39-9990-361f3cc61ff0",
+              "name": "afiliado",
+              "value": "={{ $json.body.afiliado }}",
+              "type": "string"
+            },
+            {
+              "id": "85a5f144-0cff-4cb5-914a-b32616d2fc36",
+              "name": "dni",
+              "value": "={{ $json.body.dni }}",
+              "type": "string"
+            },
+            {
+              "id": "263654d4-634a-4858-a101-2f92e2281716",
+              "name": "hijos",
+              "value": "={{ $json.body.hijos }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -576,
+        1136
+      ],
+      "id": "8909044f-b636-4096-8622-f92f91b1e66b",
+      "name": "Ordenar datos"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "hijos",
+        "include": "selectedOtherFields",
+        "fieldsToInclude": "afiliado, dni",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        -352,
+        1136
+      ],
+      "id": "87b303b8-b0a2-4788-9041-8abbcdb7501c",
+      "name": "Separar hijos"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "2c6e802e-78e5-43b2-9563-fde5ee5e1dfd",
+                    "leftValue": "={{ $json.hijos.nivel }}",
+                    "rightValue": "inicial",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Inicial"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "1ad51bdf-7a96-4a12-a648-e2501261f3a7",
+                    "leftValue": "={{ $json.hijos.nivel }}",
+                    "rightValue": "primaria",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Primaria"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ad27891c-8974-4e4c-8092-f521f8d3b7d1",
+                    "leftValue": "={{ $json.hijos.nivel }}",
+                    "rightValue": "secundaria",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Secundaria"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "Nivel no reconocido"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -16,
+        1040
+      ],
+      "id": "9d46bb48-6f1a-4761-ae3a-bbcd81b43830",
+      "name": "Clasificar"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "38743b01-ce4f-4846-afc2-1a323e046eab",
+              "leftValue": "={{ $json.hijos.documento }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "d8674484-509b-431e-903f-168c6c30ae42",
+              "leftValue": "={{ $json.hijos.documento }}",
+              "rightValue": "alumno_regular",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "c3898efb-f690-4400-ad17-b29f8048558d",
+              "leftValue": "={{ $json.hijos.talle }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -176,
+        1136
+      ],
+      "id": "0037ebb0-fa5f-4659-815d-e8a1ffe321f9",
+      "name": "¿Documentación completa?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "19e55856-20e2-42f0-992c-e18f63f8dbdf",
+              "name": "nombre",
+              "value": "={{ $json.hijos.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "a77bbde2-b6d1-4190-8792-151fc144370a",
+              "name": "nivel",
+              "value": "={{ $json.hijos.nivel }}",
+              "type": "string"
+            },
+            {
+              "id": "874c52ec-25ed-40ea-9606-e5774a4e9528",
+              "name": "talle",
+              "value": "={{ $json.hijos.talle }}",
+              "type": "string"
+            },
+            {
+              "id": "cc3ca8f4-e5cc-4838-96d0-f771528abaeb",
+              "name": "beneficio",
+              "value": "Sin asignar",
+              "type": "string"
+            },
+            {
+              "id": "a91d4fdd-fdaa-4162-8452-f0c56446c7d7",
+              "name": "estado",
+              "value": "En revisión",
+              "type": "string"
+            },
+            {
+              "id": "bad4b2f3-5e8a-448c-a227-196712886237",
+              "name": "motivo",
+              "value": "Documento no aceptado o datos incompletos",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        1392
+      ],
+      "id": "ea98dcc5-a90d-4b69-9c97-7ce47789667c",
+      "name": "Revisar"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "19e55856-20e2-42f0-992c-e18f63f8dbdf",
+              "name": "nombre",
+              "value": "={{ $json.hijos.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "a77bbde2-b6d1-4190-8792-151fc144370a",
+              "name": "nivel",
+              "value": "={{ $json.hijos.nivel }}",
+              "type": "string"
+            },
+            {
+              "id": "874c52ec-25ed-40ea-9606-e5774a4e9528",
+              "name": "talle",
+              "value": "={{ $json.hijos.talle }}",
+              "type": "string"
+            },
+            {
+              "id": "cc3ca8f4-e5cc-4838-96d0-f771528abaeb",
+              "name": "beneficio",
+              "value": "Guardapolvo cuadrillé",
+              "type": "string"
+            },
+            {
+              "id": "a91d4fdd-fdaa-4162-8452-f0c56446c7d7",
+              "name": "estado",
+              "value": "Pendiente de validación",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        848
+      ],
+      "id": "0afb9733-7b66-47c1-b915-0237e8aacd66",
+      "name": "Beneficio inicial"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "19e55856-20e2-42f0-992c-e18f63f8dbdf",
+              "name": "nombre",
+              "value": "={{ $json.hijos.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "a77bbde2-b6d1-4190-8792-151fc144370a",
+              "name": "nivel",
+              "value": "={{ $json.hijos.nivel }}",
+              "type": "string"
+            },
+            {
+              "id": "874c52ec-25ed-40ea-9606-e5774a4e9528",
+              "name": "talle",
+              "value": "={{ $json.hijos.talle }}",
+              "type": "string"
+            },
+            {
+              "id": "cc3ca8f4-e5cc-4838-96d0-f771528abaeb",
+              "name": "beneficio",
+              "value": "Guardapolvo blanco",
+              "type": "string"
+            },
+            {
+              "id": "a91d4fdd-fdaa-4162-8452-f0c56446c7d7",
+              "name": "estado",
+              "value": "Pendiente de validación",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        976
+      ],
+      "id": "d82762c6-c778-4ac7-b1f9-f8e617f0a1df",
+      "name": "Beneficio primaria"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "19e55856-20e2-42f0-992c-e18f63f8dbdf",
+              "name": "nombre",
+              "value": "={{ $json.hijos.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "a77bbde2-b6d1-4190-8792-151fc144370a",
+              "name": "nivel",
+              "value": "={{ $json.hijos.nivel }}",
+              "type": "string"
+            },
+            {
+              "id": "874c52ec-25ed-40ea-9606-e5774a4e9528",
+              "name": "talle",
+              "value": "={{ $json.hijos.talle }}",
+              "type": "string"
+            },
+            {
+              "id": "cc3ca8f4-e5cc-4838-96d0-f771528abaeb",
+              "name": "beneficio",
+              "value": "Ayuda económica para uniforme",
+              "type": "string"
+            },
+            {
+              "id": "a91d4fdd-fdaa-4162-8452-f0c56446c7d7",
+              "name": "estado",
+              "value": "Pendiente de validación",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        1136
+      ],
+      "id": "1aa10195-a5b6-4bca-8728-ecaaece35d56",
+      "name": "Beneficio secundaria"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "19e55856-20e2-42f0-992c-e18f63f8dbdf",
+              "name": "nombre",
+              "value": "={{ $json.hijos.nombre }}",
+              "type": "string"
+            },
+            {
+              "id": "a77bbde2-b6d1-4190-8792-151fc144370a",
+              "name": "nivel",
+              "value": "={{ $json.hijos.nivel }}",
+              "type": "string"
+            },
+            {
+              "id": "874c52ec-25ed-40ea-9606-e5774a4e9528",
+              "name": "talle",
+              "value": "={{ $json.hijos.talle }}",
+              "type": "string"
+            },
+            {
+              "id": "cc3ca8f4-e5cc-4838-96d0-f771528abaeb",
+              "name": "beneficio",
+              "value": "Sin asignar",
+              "type": "string"
+            },
+            {
+              "id": "a91d4fdd-fdaa-4162-8452-f0c56446c7d7",
+              "name": "estado",
+              "value": "En revisión",
+              "type": "string"
+            },
+            {
+              "id": "bad4b2f3-5e8a-448c-a227-196712886237",
+              "name": "motivo",
+              "value": "Nivel no reconocido",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        288,
+        1264
+      ],
+      "id": "8b3f07f1-cfaa-4926-aba0-f0e5b6ede622",
+      "name": "Nivel inválido"
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        624,
+        1136
+      ],
+      "id": "2900f0df-3fd5-4e7a-9920-ae2d0cf41e8a",
+      "name": "Unir resultados"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "destinationFieldName": "hijos",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        1136
+      ],
+      "id": "f874b908-9920-4299-952b-130a56b0bbe0",
+      "name": "Reunir solicitud"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d569fa8f-17f9-429e-87ce-676328663f40",
+              "name": "afiliado",
+              "value": "={{ $('Ordenar datos').item.json.afiliado }}",
+              "type": "string"
+            },
+            {
+              "id": "7fb36222-2a7a-4420-b8a0-f01f9eff7deb",
+              "name": "dni",
+              "value": "={{ $('Ordenar datos').item.json.dni }}",
+              "type": "string"
+            },
+            {
+              "id": "f9900597-d292-41aa-9e14-ecacf4865c80",
+              "name": "hijos",
+              "value": "={{ $json.hijos }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1296,
+        1136
+      ],
+      "id": "09260dac-4fd6-4fa3-a604-2389afe53650",
+      "name": "Resumen de Solicitud"
+    },
+    {
+      "parameters": {
+        "sendTo": "equipo.ayudaescolar@ejemplo.com",
+        "subject": "=Beneficio escolar - Nueva solicitud de  {{ $json.afiliado }}",
+        "emailType": "text",
+        "message": "=Se recibió la solicitud del beneficio escolar de {{ $json.afiliado }} {{ $json.dni }}. La solicitud fue procesada y queda pendiente de validación por el área. ",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1520,
+        1136
+      ],
+      "id": "8dcb4632-1156-4064-992e-2b8ab09b2bcb",
+      "name": "Notificar al área",
+      "webhookId": "4b19d48f-4f1d-44f6-a233-dba74ab7c63f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "wHatYf0EwHAcctJA",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1xktX2utvChu_V7La2B7uz73ljPUbWU_7sWI-s9cma30/edit?usp=sharing",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1xktX2utvChu_V7La2B7uz73ljPUbWU_7sWI-s9cma30/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $now.toFormat('dd/MM/yyyy HH:mm') }}",
+            "Afiliado": "={{ $('Ordenar datos').item.json.afiliado }}",
+            "DNI": "={{ $('Ordenar datos').item.json.dni }}",
+            "Hijo": "={{ $json.nombre }}",
+            "Nivel": "={{ $json.nivel }}",
+            "Talle": "={{ $json.talle }}",
+            "Beneficio": "={{ $json.beneficio }}",
+            "Estado ": "={{ $json.estado }}",
+            "Motivo": "={{ $json.motivo }}",
+            "afiliado_normalizado": "={{ $('Ordenar datos').item.json.afiliado.toLowerCase().replaceSpecialChars() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Afiliado",
+              "displayName": "Afiliado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "DNI",
+              "displayName": "DNI",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Hijo",
+              "displayName": "Hijo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nivel",
+              "displayName": "Nivel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Talle",
+              "displayName": "Talle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Beneficio",
+              "displayName": "Beneficio",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Estado ",
+              "displayName": "Estado ",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Motivo",
+              "displayName": "Motivo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "afiliado_normalizado",
+              "displayName": "afiliado_normalizado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        1008
+      ],
+      "id": "4ceeb40c-d076-478c-9e9e-615deeef8fc4",
+      "name": "Registrar solicitudes",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "1lqOYXaI4l4oAWOY",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a document": {
+      "main": [
+        [
+          {
+            "node": "Simple Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recursive Character Text Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings Ollama1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "buscar_guia",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar falla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar falla": {
+      "main": [
+        [
+          {
+            "node": "Mensaje de error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_guia": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get a document",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mensaje de error": {
+      "main": [
+        [
+          {
+            "node": "Responder error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder": {
+      "main": [
+        [
+          {
+            "node": "¿Derivado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Derivado?": {
+      "main": [
+        [
+          {
+            "node": "Avisar consulta derivada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "buscar_solicitud": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Ordenar datos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ordenar datos": {
+      "main": [
+        [
+          {
+            "node": "Separar hijos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar hijos": {
+      "main": [
+        [
+          {
+            "node": "¿Documentación completa?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clasificar": {
+      "main": [
+        [
+          {
+            "node": "Beneficio inicial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Beneficio primaria",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Beneficio secundaria",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Nivel inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Documentación completa?": {
+      "main": [
+        [
+          {
+            "node": "Clasificar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Revisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revisar": {
+      "main": [
+        [
+          {
+            "node": "Unir resultados",
+            "type": "main",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Beneficio inicial": {
+      "main": [
+        [
+          {
+            "node": "Unir resultados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Beneficio primaria": {
+      "main": [
+        [
+          {
+            "node": "Unir resultados",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Beneficio secundaria": {
+      "main": [
+        [
+          {
+            "node": "Unir resultados",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Nivel inválido": {
+      "main": [
+        [
+          {
+            "node": "Unir resultados",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Unir resultados": {
+      "main": [
+        [
+          {
+            "node": "Registrar solicitudes",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Reunir solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reunir solicitud": {
+      "main": [
+        [
+          {
+            "node": "Resumen de Solicitud",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen de Solicitud": {
+      "main": [
+        [
+          {
+            "node": "Notificar al área",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "b65687a1-2936-46ce-a200-613544ed2b95",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e7215e830a81d9417062d9d54792238a2c2037197e839c3e8bd29d5afedca498"
+  },
+  "nodeGroups": [],
+  "id": "TN4mMHhAB0zNiRXX",
+  "tags": []
+}
